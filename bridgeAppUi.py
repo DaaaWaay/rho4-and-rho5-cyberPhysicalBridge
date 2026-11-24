@@ -1,4 +1,5 @@
 import math
+import time
 import tkinter as tk
 from collections import deque
 from tkinter import messagebox, ttk
@@ -13,7 +14,7 @@ PLOT_MS = 100                       # plot update time constant
 WINDOW_S = 10                       # window time size
 HISTORY = WINDOW_S * 1000 // UPDATE_MS  # amount of things to keep
 MAX_VOLTAGE = 3.3
-BAUDERATE = 9600
+BAUDE_RATE = 9600
 REPLY_TIMEOUT_S = 0.05
 
 def waveform(shape, t, frequency, amplityde, offset):
@@ -25,17 +26,19 @@ def waveform(shape, t, frequency, amplityde, offset):
         value = 1 if math.sin(phase) >= 0 else -1
     return offset + amplityde * value
 
-def clamp(volts)
+def clamp(volts):
     return max(0.0, min(MAX_VOLTAGE, volts))
 
 class bridgeApp:
-    def __init__(self, root):         #creates the bridge app class
-        self.root = self
-        #self.root.title("DAC Bridge")
+    def __init__(self, root):
+        self.root = root
+        self.root.title("DAC Bridge")
 
         self.link = None
         self.start_time = 0.0
 
+        self.board = IlMatto(baudrate=BAUDE_RATE, timeout=REPLY_TIMEOUT_S, max_voltage=MAX_VOLTAGE)
+        self.start_time = 0.0
         #stores previous WINDOW_S amount of data to plot
         self.times = deque(maxlen=HISTORY)          
         self.targets = deque(maxlen=HISTORY)
@@ -49,20 +52,26 @@ class bridgeApp:
     def build_plots(self):
         figure = Figure(figsize= ( 7, 5), dpi = 100)
         self.target_ax = figure.add_subplot(2,1,1)          #plot for target
-        self.real_ax = figure.add_subplot(2,1,1)            #plot for real
+        self.real_ax = figure.add_subplot(2,1,2)            #plot for real
 
         self.target_ax.set_title("target voltage")          #confugure plots
         self.real_ax.set_title("real/measured voltage")
         self.real_ax.set_xlabel("time (seconds)")
 
         self.target_ax.set_ylabel("voltage (V)")
-        self.target_ax.set_ylim(0, V_max + 0.2)
+        self.target_ax.set_ylim(0, MAX_VOLTAGE + 0.2)
         self.target_ax.grid(True)
         
         self.real_ax.set_ylabel("voltage (V)")
-        self.real_ax.set_ylim(0, V_max + 0.2)
+        self.real_ax.set_ylim(0, MAX_VOLTAGE + 0.2)
         self.real_ax.grid(True)
 
+        self.target_line, = self.target_ax.plot([], [], color="tab:blue")
+        self.real_line, = self.real_ax.plot([], [], color="tab:orange")
+        figure.tight_layout()
+
+        self.canvas = FigureCanvasTkAgg(figure, master=self.root)
+        self.canvas.get_tk_widget().grid(row=0, column=0)
 
     def build_controls(self):
         panel = ttk.Frame(self.root, padding = 10)
@@ -72,7 +81,7 @@ class bridgeApp:
         conection.pack(fill="x", pady = 5)
 
         #conection settings
-        self.port_var = tk.StringVar(vallue = "temp")
+        self.port_var = tk.StringVar(value = "temp")
         self.port_box = ttk.Combobox(conection, textvariable=self.port_var, width= 15)
         self.port_box.grid(row=0, column= 0, padx= 0)   
         ttk.Button(conection, text= "refresh", command=self.refresh_ports).grid(row=0, column= 1)
@@ -103,17 +112,70 @@ class bridgeApp:
         ttk.Label(live, textvariable=self.status_var).pack(anchor="w")
         ttk.Label(live, textvariable=self.readout_var).pack(anchor="w")
 
+    #button functions
     def refresh_ports(self):
-        print("na")
+        ports = self.board.list_ports()
+        self.port_box["values"] = ports
+        if ports and not self.port_var.get():
+            self.port_var.set(ports[0])      # pre-select the first port
 
-    def add_number(self):
-        print("na")
+    def add_number(self, parent, row, label, default, lo, hi, step):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w")
+        var = tk.DoubleVar(value=default)
+        ttk.Spinbox(parent, textvariable=var, from_=lo, to=hi, increment=step, width=8).grid(row=row, column=1, pady=2)
+        return var
     
     def send_settings(self):
         print("na")
 
     def toggle_connection(self):
-        print("na")
+        if self.board.is_connected():
+            self.disconnect()
+        else:
+            self.connect()
+
+    def connect(self):
+        result = self.board.connect(self.port_var.get())
+        if result is not True:
+            messagebox.showerror("Connection failed", result)
+            return
+
+        self.board.clear_buffer()
+        # Start fresh plots from t = 0
+        self.start_time = time.time()
+        self.times.clear()
+        self.targets.clear()
+        self.measured.clear()
+        self.error_var.set("")
+        self.status_var.set(f"Connected to {self.port_var.get()}")
+        self.connect_button.config(text="Disconnect")
+
+    def disconnect(self):
+        self.board.set_voltage(0.0)
+        self.board.disconnect()
+        self.status_var.set("Disconnected")
+        self.connect_button.config(text="Connect")
+
+
+    #loop functions
+
+    def read_number(self, var):
+        try:
+            return float(var.get())
+        except ValueError:
+            return 0.0
+
+    def plot_loop(self):
+        if self.times:
+            self.target_line.set_data(self.times, self.targets)
+            self.real_line.set_data(self.times, self.measured)
+
+            newest = self.times[-1]
+            self.target_ax.set_xlim(max(0, newest - WINDOW_S), max(WINDOW_S, newest))
+            self.canvas.draw_idle()
+
+        self.root.after(PLOT_MS, self.plot_loop)
+
 
 if __name__ == "__main__":
     root = tk.Tk()
