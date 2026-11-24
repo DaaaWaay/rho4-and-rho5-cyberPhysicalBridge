@@ -109,6 +109,7 @@ class bridgeApp:
         live.pack(fill="x", pady=5)
         self.status_var = tk.StringVar(value="Disconnected")
         self.readout_var = tk.StringVar(value="Target: -   Real: -")
+        self.error_var = tk.StringVar(value="")
         ttk.Label(live, textvariable=self.status_var).pack(anchor="w")
         ttk.Label(live, textvariable=self.readout_var).pack(anchor="w")
 
@@ -141,7 +142,7 @@ class bridgeApp:
             return
 
         self.board.clear_buffer()
-        # Start fresh plots from t = 0
+
         self.start_time = time.time()
         self.times.clear()
         self.targets.clear()
