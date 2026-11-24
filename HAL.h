@@ -58,9 +58,9 @@ class PWMOutput : public Peripheral
 public:
     const char* name() {return "PWM Name";}// debug shit
 
-    void begin()        //sets pins to be PWM at frequency 12e6 / 256 = 
+    void begin()        //sets pin to be PWM at frequency 12e6 / 256 = 45kHz 
     {
-        DDRB  |= (1 << PB3); // mae it output
+        DDRB  |= (1 << PB3); // mae it output b3
         TCCR0A = (1 << COM0A1) | (1 << WGM01) | (1 << WGM00); //make it PWM
         TCCR0B = (1 << CS00); // prescaler
     }
