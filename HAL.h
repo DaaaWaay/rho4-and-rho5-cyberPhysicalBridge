@@ -65,9 +65,8 @@ public:
         TCCR0B = (1 << CS00); // prescaler
     }
 
-    void update(uint8_t duty)           //takes in a duty cycle as a percentage and sets the duty cycle of the pin to be that duty cycle
+    void update(uint8_t duty)           // 8-bit PWM compare value (0-255)
     {
-        if (duty > 255) duty = 255;
         OCR0A = duty;
     }
 };
@@ -85,13 +84,12 @@ public:
         ADMUX |= _BV(ADLAR); /* ADCH contains 8 MSBs */
         ADCSRA |= _BV(ADATE); /* Automatic Trigger Enable */
         ADCSRA |= _BV(ADEN); /* Enable ADC */
-        ADCSRA |= _BV(ADIE); /* Enable interrupt */
         ADCSRA |= _BV(ADSC); /* Start Conversions */
         
     }
     uint8_t read()
     {
-        return ADC; //retuns an 8 bit number 0-256 of the input voltage
+        return ADCH;
     }
 
 };
