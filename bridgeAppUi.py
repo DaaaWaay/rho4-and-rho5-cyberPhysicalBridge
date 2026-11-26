@@ -47,7 +47,7 @@ class bridgeApp:
         self.build_plots()
         self.build_controls()
 
-        #self.root.after(UPDATE_MS, self.update_loop)
+        self.root.after(PLOT_MS, self.plot_loop)
 
     def build_plots(self):
         figure = Figure(figsize= ( 7, 5), dpi = 100)
@@ -127,7 +127,43 @@ class bridgeApp:
         return var
     
     def send_settings(self):
-        print("na")
+        if not self.board.is_connected():
+            messagebox.showerror("Not connected", "Connect to the board first")
+            return
+
+        # save the settings, then keep sending the waveform to the board
+        self.settings = (
+            self.shape_var.get(),
+            self.read_number(self.freq_var),
+            self.read_number(self.amp_var),
+            self.read_number(self.offset_var),
+        )
+        if not getattr(self, "sending", False):
+            self.sending = True
+            self.send_loop()
+
+    def send_loop(self):
+        if not self.board.is_connected():
+            self.sending = False
+            return
+
+        t = time.time() - self.start_time
+        shape, freq, amp, offset = self.settings
+        target = clamp(waveform(shape, t, freq, amp, offset))
+        self.board.set_voltage(target)
+        # read everything the board has sent and keep the newest reading
+        real = float("nan")
+        while self.board.ser.in_waiting:
+            volts = self.board.read_voltage()
+            if not isinstance(volts, str):
+                real = volts
+
+        self.times.append(t)
+        self.targets.append(target)
+        self.measured.append(real)
+        self.readout_var.set(f"Target: {target:.2f} V   Real: {real:.2f} V")
+
+        self.root.after(UPDATE_MS, self.send_loop) 
 
     def toggle_connection(self):
         if self.board.is_connected():
@@ -173,6 +209,7 @@ class bridgeApp:
 
             newest = self.times[-1]
             self.target_ax.set_xlim(max(0, newest - WINDOW_S), max(WINDOW_S, newest))
+            self.real_ax.set_xlim(max(0, newest - WINDOW_S), max(WINDOW_S, newest))
             self.canvas.draw_idle()
 
         self.root.after(PLOT_MS, self.plot_loop)
@@ -182,3 +219,7 @@ if __name__ == "__main__":
     root = tk.Tk()
     bridgeApp(root)
     root.mainloop()
+
+
+#im not sure what the 111110 1100111 11100 1000110 1001011 1001010 1000011 1001111 101010 1000001 110000 110001 101010 1010011 111001 111011 101100 111110 110000 1011001 1000000 1000001 11101 part means, i cant get any meaning. 
+#also i feal weird black controls, which are labelled in black on a black background, a small black light lights up black to let you know you've done it, is not the most practical gui. What is this? Some kind of galactic hyperhearse?

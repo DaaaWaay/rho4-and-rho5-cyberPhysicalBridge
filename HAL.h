@@ -58,15 +58,16 @@ class PWMOutput : public Peripheral
 public:
     const char* name() {return "PWM Name";}// debug shit
 
-    void begin()        //sets pin to be PWM at frequency 12e6 / 256 = 45kHz 
+    void begin()        //sets pins to be PWM at frequency 12e6 / 256 = 
     {
-        DDRB  |= (1 << PB3); // mae it output b3
+        DDRB  |= (1 << PB3); // mae it output
         TCCR0A = (1 << COM0A1) | (1 << WGM01) | (1 << WGM00); //make it PWM
         TCCR0B = (1 << CS00); // prescaler
     }
 
-    void update(uint8_t duty)           // 8-bit PWM compare value (0-255)
+    void update(uint8_t duty)           //takes in a duty cycle as a percentage and sets the duty cycle of the pin to be that duty cycle
     {
+        if (duty > 255) duty = 255;
         OCR0A = duty;
     }
 };
@@ -84,12 +85,13 @@ public:
         ADMUX |= _BV(ADLAR); /* ADCH contains 8 MSBs */
         ADCSRA |= _BV(ADATE); /* Automatic Trigger Enable */
         ADCSRA |= _BV(ADEN); /* Enable ADC */
+        ADCSRA |= _BV(ADIE); /* Enable interrupt */
         ADCSRA |= _BV(ADSC); /* Start Conversions */
         
     }
     uint8_t read()
     {
-        return ADCH;
+        return ADCH; //retuns an 8 bit number 0-255 of the input voltage (ADLAR puts the top 8 bits in ADCH)
     }
 
 };
